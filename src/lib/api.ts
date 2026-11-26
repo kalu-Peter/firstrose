@@ -21,7 +21,7 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
-  if (options.body) headers["Content-Type"] = "application/json";
+  if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
@@ -61,6 +61,7 @@ export interface VillaSettings {
   room_count: number;
   min_stay: number;
   currency: string;
+  is_published?: boolean;
 }
 
 export interface Booking {
@@ -324,3 +325,59 @@ export interface EmailSettings {
 export const getEmailSettings = (t: string) => request<EmailSettings>("/api/admin/email.php", {}, t);
 export const sendTestEmail = (t: string, to?: string) =>
   request<EmailSettings & { success: boolean; to: string; saved_as?: string }>("/api/admin/email.php", json("POST", { to }), t);
+
+// ── Admin: properties ─────────────────────────────────────────────────────────
+
+export type ListingType = "rent" | "sale";
+export type PropertyType = "room" | "house" | "plot";
+export type SaleStatus = "available" | "under_offer" | "sold";
+export type LandUnit = "sqm" | "acres" | "hectares";
+
+export interface Property {
+  id: string;
+  listing_type: ListingType;
+  property_type: PropertyType;
+  title: string;
+  location: string | null;
+  summary: string | null;
+  description: string | null;
+  features: string[];
+  images: string[];
+  bedrooms: number | null;
+  bathrooms: number | null;
+  base_price: number | null;
+  room_count: number;
+  min_stay: number;
+  max_guests: number | null;
+  sale_price: number | null;
+  land_size: number | null;
+  land_size_unit: LandUnit | null;
+  floor_area_sqm: number | null;
+  sale_status: SaleStatus;
+  currency: string;
+  is_published: boolean;
+  sort_order: number;
+  booking_count: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export type PropertyInput = Partial<Omit<Property, "booking_count" | "created_at" | "updated_at">>;
+
+/** Full URL for an uploaded image path like "uploads/properties/2026/11/x.jpg". */
+export const imageUrl = (path: string) => `${API_BASE}/${path}`;
+
+export const getProperties = (t: string, type?: ListingType) =>
+  request<Property[]>(`/api/admin/properties.php${qs({ type })}`, {}, t);
+export const createProperty = (t: string, data: PropertyInput) =>
+  request<Property>("/api/admin/properties.php", json("POST", data), t);
+export const updateProperty = (t: string, id: string, data: PropertyInput) =>
+  request<Property>(`/api/admin/properties.php?id=${encodeURIComponent(id)}`, json("PUT", data), t);
+export const deleteProperty = (t: string, id: string) =>
+  request<{ success: boolean }>(`/api/admin/properties.php?id=${encodeURIComponent(id)}`, json("DELETE"), t);
+
+export function uploadPropertyImage(t: string, file: File) {
+  const fd = new FormData();
+  fd.append("file", file);
+  return request<{ path: string; width: number; height: number }>("/api/admin/property-images.php", { method: "POST", body: fd }, t);
+}

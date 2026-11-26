@@ -1,0 +1,8 @@
+# Uploaded photos only — never execute anything here, no directory listings
+Options -Indexes -ExecCGI
+<FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|shtml|htaccess)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(jpe?g|png|webp)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+</FilesMatch>

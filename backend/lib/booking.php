@@ -1,7 +1,7 @@
 <?php
 /**
  * Domain logic shared by public + admin endpoints:
- *   - villas (settings from the `villas` table)
+ *   - villas     → the bookable rentals (`properties` with listing_type = 'rent')
  *   - occupancy  → which rooms are taken / blocked on each night
  *   - pricing    → effective nightly price per room
  *
@@ -16,25 +16,30 @@
 
 require_once __DIR__ . '/../db.php';
 
-// ── Villas ────────────────────────────────────────────────────────────────────
+// ── Villas (bookable rentals) ─────────────────────────────────────────────────
+// A "villa" is any property listed for rent: a set of individually bookable
+// rooms (property_type = room, room_count = N) or a whole house (room_count = 1).
 
 function villa_public(array $v): array {
     return [
-        'id'         => $v['id'],
-        'name'       => $v['name'],
-        'base_price' => (float) $v['base_price'],
-        'room_count' => (int) $v['room_count'],
-        'min_stay'   => (int) $v['min_stay'],
-        'currency'   => $v['currency'],
+        'id'           => $v['id'],
+        'name'         => $v['title'],
+        'base_price'   => (float) $v['base_price'],
+        'room_count'   => (int) $v['room_count'],
+        'min_stay'     => (int) $v['min_stay'],
+        'currency'     => $v['currency'],
+        'is_published' => (bool) $v['is_published'],
     ];
 }
 
 function all_villas(PDO $db): array {
-    return array_map('villa_public', $db->query('SELECT * FROM villas ORDER BY id')->fetchAll());
+    return array_map('villa_public', $db->query(
+        "SELECT * FROM properties WHERE listing_type = 'rent' ORDER BY sort_order, created_at, id"
+    )->fetchAll());
 }
 
 function get_villa(PDO $db, string $id): ?array {
-    $s = $db->prepare('SELECT * FROM villas WHERE id = ?');
+    $s = $db->prepare("SELECT * FROM properties WHERE id = ? AND listing_type = 'rent'");
     $s->execute([$id]);
     $v = $s->fetch();
     return $v ? villa_public($v) : null;

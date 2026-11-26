@@ -15,5 +15,5 @@
     Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>
-    RewriteRule ^(lib|vendor|storage)/ - [F,L]
+    RewriteRule ^(lib|vendor|storage|migrations)/ - [F,L]
 </IfModule>

@@ -13,6 +13,7 @@ $in = body();
 if (!empty($in['website'])) json_out(['success' => true, 'booking_id' => 0]);
 
 [$data, $villa] = validate_booking_input($db, $in);
+if (!$villa['is_published']) json_error('This property is not currently available for booking', 404);
 
 if ($data['check_in'] < date('Y-m-d')) json_error('Check-in date is in the past');
 $nights = count(date_range($data['check_in'], $data['check_out']));

@@ -34,20 +34,20 @@ try {
     $add('ok', 'Database connection works', $using);
 
     $tables = $db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-    $need   = ['villas', 'admins', 'admin_tokens', 'bookings', 'blocked_dates', 'price_overrides'];
+    $need   = ['properties', 'admins', 'admin_tokens', 'bookings', 'blocked_dates', 'price_overrides'];
     $miss   = array_diff($need, $tables);
     if (!$tables) {
         $add('bad', 'Database is empty', 'Import backend/schema.sql in phpMyAdmin (select this database → Import).');
     } elseif ($miss) {
-        $old = in_array('bookings', $tables, true) && !in_array('villas', $tables, true);
+        $old = in_array('bookings', $tables, true);
         $add('bad', 'Missing tables: ' . implode(', ', $miss),
-            $old ? 'This is the OLD Firstrose schema. Open backend/setup.php to upgrade it (keeps existing bookings).'
+            $old ? 'Your database needs upgrading: import backend/migrations/2026_11_26_add_properties.sql in phpMyAdmin, or open backend/setup.php (keeps existing bookings).'
                  : 'Import backend/schema.sql in phpMyAdmin.');
     } else {
         $add('ok', 'All tables present');
-        $villas = (int) $db->query('SELECT COUNT(*) FROM villas')->fetchColumn();
+        $villas = (int) $db->query("SELECT COUNT(*) FROM properties WHERE listing_type = 'rent'")->fetchColumn();
         $admins = (int) $db->query('SELECT COUNT(*) FROM admins WHERE is_active = 1')->fetchColumn();
-        $add($villas >= 2 ? 'ok' : 'bad', "$villas villa(s) configured", $villas >= 2 ? '' : 'Re-import backend/schema.sql to add the villas.');
+        $add($villas >= 1 ? 'ok' : 'bad', "$villas rental propert" . ($villas === 1 ? 'y' : 'ies') . " configured", $villas >= 1 ? '' : 'Add a rental in Dashboard → Properties, or re-import backend/schema.sql.');
         $add($admins > 0 ? 'ok' : 'bad', "$admins active admin account(s)", $admins > 0 ? '' : 'Open backend/setup.php to create one.');
         $st = $db->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'status'")->fetchColumn();
         if ($st && strpos($st, 'confirmed') === false) $add('bad', 'bookings table uses the old statuses', 'Open backend/setup.php to upgrade it.');

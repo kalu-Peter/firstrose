@@ -39,3 +39,7 @@ backend/storage/mail/
 
 # Backend secrets (SMTP password)
 backend/.env
+
+# Uploaded property photos (live on the server, not in git)
+backend/uploads/*
+!backend/uploads/.htaccess

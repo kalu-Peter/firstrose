@@ -64,7 +64,10 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     // Keep the same order as the public site
     const order = staticVillas.map((v) => v.id);
     getVillaSettings()
-      .then((list) => setVillas([...list].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))))
+      .then((list) => {
+        const rank = (id: string) => (order.indexOf(id) === -1 ? 999 : order.indexOf(id));
+        setVillas([...list].sort((a, b) => rank(a.id) - rank(b.id)));
+      })
       .catch(() => {});
   }, []);
 

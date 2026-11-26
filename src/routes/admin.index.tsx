@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, ClipboardList, LogOut, Tag, Users } from "lucide-react";
+import { Building2, CalendarDays, ClipboardList, LogOut, Tag, Users } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminSessionProvider, useSession } from "@/components/admin/session";
 import { ReservationsTab } from "@/components/admin/ReservationsTab";
 import { AvailabilityTab } from "@/components/admin/AvailabilityTab";
 import { PricingTab } from "@/components/admin/PricingTab";
 import { UsersTab } from "@/components/admin/UsersTab";
+import { PropertiesTab } from "@/components/admin/PropertiesTab";
 
 const TABS = [
   { id: "reservations", label: "Reservations", icon: ClipboardList, Component: ReservationsTab },
   { id: "availability", label: "Availability", icon: CalendarDays, Component: AvailabilityTab },
   { id: "pricing", label: "Pricing", icon: Tag, Component: PricingTab },
+  { id: "properties", label: "Properties", icon: Building2, Component: PropertiesTab },
   { id: "users", label: "Users", icon: Users, Component: UsersTab },
 ] as const;
 

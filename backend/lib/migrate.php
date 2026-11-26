@@ -39,23 +39,34 @@ function mig_add_index(PDO $db, string $table, string $index, string $definition
     }
 }
 
+/** Split a .sql file into statements (no `;` inside string literals assumed). */
+function sql_file_statements(string $file): array {
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents($file));
+    return array_values(array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $sql))));
+}
+
 function run_migrations(PDO $db): array {
     $log = [];
 
-    // ── villas: per-property settings managed from the Pricing tab ──────────
-    $db->exec("CREATE TABLE IF NOT EXISTS villas (
-        id          VARCHAR(50)   NOT NULL PRIMARY KEY,
-        name        VARCHAR(150)  NOT NULL,
-        base_price  DECIMAL(10,2) NOT NULL COMMENT 'Per night; per ROOM for multi-room villas',
-        room_count  TINYINT       NOT NULL DEFAULT 1,
-        min_stay    TINYINT       NOT NULL DEFAULT 1,
-        currency    VARCHAR(10)   NOT NULL DEFAULT 'KSH',
-        updated_at  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    // Seed only if missing — never overwrite prices the admin has changed
-    $seed = $db->prepare('INSERT IGNORE INTO villas (id, name, base_price, room_count, min_stay) VALUES (?, ?, ?, ?, ?)');
-    $seed->execute(['3bed-upper-floor', '3 Private Rooms — Upper Floor Apartment', 3300, 3, 3]);
-    $seed->execute(['2bed-pool-house',  '2-Bedroom Villa', 10000, 1, 1]);
+    // ── properties: rentals + listings for sale ──────────────────────────────
+    // Single source of truth: migrations/2026_11_26_add_properties.sql
+    // (the old `villas` table, if present, is copied in and then left unused)
+    $hadProperties = mig_table_exists($db, 'properties');
+    $hasVillas     = mig_table_exists($db, 'villas');
+    foreach (sql_file_statements(__DIR__ . '/../migrations/2026_11_26_add_properties.sql') as $stmt) {
+        if (!$hasVillas && stripos($stmt, 'FROM villas') !== false) continue;
+        $db->exec($stmt);
+        if (!$hasVillas && stripos($stmt, 'CREATE TABLE IF NOT EXISTS properties') !== false) {
+            // Fresh install: seed the two original rentals (never overwrites existing rows)
+            $seed = $db->prepare("INSERT IGNORE INTO properties (id, listing_type, property_type, title, location, base_price, room_count, min_stay) VALUES (?, 'rent', ?, ?, 'Galu Beach, Diani', ?, ?, ?)");
+            $seed->execute(['3bed-upper-floor', 'room', '3 Private Rooms — Upper Floor Apartment', 3300, 3, 3]);
+            $seed->execute(['2bed-pool-house', 'house', '2-Bedroom Villa', 10000, 1, 1]);
+        }
+    }
+    if (!$hadProperties) {
+        $n = (int) $db->query('SELECT COUNT(*) FROM properties')->fetchColumn();
+        $log[] = "Created properties table ($n rental" . ($n === 1 ? '' : 's') . ($hasVillas ? ' carried over from villas' : ' seeded') . ')';
+    }
 
     // ── admins ──────────────────────────────────────────────────────────────
     $db->exec("CREATE TABLE IF NOT EXISTS admins (

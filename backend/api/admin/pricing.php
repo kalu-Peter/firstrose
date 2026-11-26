@@ -63,7 +63,7 @@ if (method() === 'PUT') {
     }
     if (!$fields) json_error('Nothing to update');
     $params[] = $villa['id'];
-    $db->prepare('UPDATE villas SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
+    $db->prepare('UPDATE properties SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
     json_out(get_villa($db, $villa['id']));
 }
 
