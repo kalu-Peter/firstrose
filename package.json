@@ -11,7 +11,9 @@
     "generate-sitemap": "node scripts/generate-sitemap.js",
     "prerender": "node scripts/prerender.js",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "api": "php -S localhost:8000 -t backend",
+    "db:migrate": "php backend/migrate.php"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",

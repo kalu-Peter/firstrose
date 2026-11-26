@@ -11,4 +11,4 @@ export function whatsappUrl(message: string): string {
 }
 
 export const WHATSAPP_GREETING =
-  "Hi, I'm interested in booking a villa at Firstrose, Mwabungo Diani. Could you help me with availability and pricing?";
+  "Hi, I'm interested in booking a villa at Firstrose, Galu Beach, Diani. Could you help me with availability and pricing?";

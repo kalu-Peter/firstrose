@@ -1,39 +1,31 @@
 <?php
+/**
+ * Public: nightly prices for a month. ?villa_id&month=YYYY-MM
+ *
+ * Returned as one single-day "rule" per night so the existing frontend
+ * (useCurrentPrices / villa page) keeps working unchanged — and it now
+ * reflects the base price set in the admin dashboard too.
+ */
 require_once __DIR__ . '/../cors.php';
-require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../lib/booking.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    echo json_encode(['error' => 'Method not allowed']);
-    exit;
+allow_methods('GET');
+
+$db    = get_db();
+$villa = require_villa($db, $_GET['villa_id'] ?? '');
+[$from, $to] = month_range($_GET['month'] ?? null);
+
+$out = [];
+foreach (nightly_prices($db, $villa, $from, $to) as $d => $byRoom) {
+    $first = reset($byRoom);   // all-rooms / whole-villa price (room 1 for per-room villas)
+    $out[] = [
+        'villa_id'    => $villa['id'],
+        'room_number' => null,
+        'start_date'  => $d,
+        'end_date'    => $d,
+        'price'       => $first['price'],
+        'label'       => $first['label'],
+        'priority'    => $first['custom'] ? 1 : 0,
+    ];
 }
-
-$villa_id = $_GET['villa_id'] ?? '';
-$month    = $_GET['month']    ?? date('Y-m');   // e.g. "2026-05"
-
-if (!$villa_id) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Missing villa_id']);
-    exit;
-}
-
-// Fetch rules that overlap the requested month
-$start = $month . '-01';
-$end   = date('Y-m-t', strtotime($start));   // last day of month
-
-$db   = get_db();
-$stmt = $db->prepare(
-    'SELECT * FROM pricing_rules'
-    . ' WHERE villa_id = ? AND start_date <= ? AND end_date >= ?'
-    . ' ORDER BY priority ASC, start_date ASC'
-);
-$stmt->execute([$villa_id, $end, $start]);
-
-$rules = $stmt->fetchAll();
-foreach ($rules as &$r) {
-    $r['price']       = (float) $r['price'];
-    $r['priority']    = (int)   $r['priority'];
-    $r['room_number'] = $r['room_number'] !== null ? (int) $r['room_number'] : null;
-}
-
-echo json_encode($rules);
+json_out($out);

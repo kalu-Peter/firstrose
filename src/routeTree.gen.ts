@@ -11,11 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VillasRouteImport } from './routes/villas'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VillasIndexRouteImport } from './routes/villas.index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as VillasIdRouteImport } from './routes/villas.$id'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
 
 const VillasRoute = VillasRouteImport.update({
   id: '/villas',
@@ -25,11 +26,6 @@ const VillasRoute = VillasRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -47,37 +43,50 @@ const VillasIndexRoute = VillasIndexRouteImport.update({
   path: '/',
   getParentRoute: () => VillasRoute,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VillasIdRoute = VillasIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => VillasRoute,
 } as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/villas': typeof VillasRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
   '/villas/$id': typeof VillasIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/villas/': typeof VillasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
+  '/admin/login': typeof AdminLoginRoute
   '/villas/$id': typeof VillasIdRoute
+  '/admin': typeof AdminIndexRoute
   '/villas': typeof VillasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
   '/contact': typeof ContactRoute
   '/villas': typeof VillasRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
   '/villas/$id': typeof VillasIdRoute
+  '/admin/': typeof AdminIndexRoute
   '/villas/': typeof VillasIndexRoute
 }
 export interface FileRouteTypes {
@@ -85,30 +94,40 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
-    | '/admin'
     | '/contact'
     | '/villas'
+    | '/admin/login'
     | '/villas/$id'
+    | '/admin/'
     | '/villas/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/admin' | '/contact' | '/villas/$id' | '/villas'
+  to:
+    | '/'
+    | '/about'
+    | '/contact'
+    | '/admin/login'
+    | '/villas/$id'
+    | '/admin'
+    | '/villas'
   id:
     | '__root__'
     | '/'
     | '/about'
-    | '/admin'
     | '/contact'
     | '/villas'
+    | '/admin/login'
     | '/villas/$id'
+    | '/admin/'
     | '/villas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  AdminRoute: typeof AdminRoute
   ContactRoute: typeof ContactRoute
   VillasRoute: typeof VillasRouteWithChildren
+  AdminLoginRoute: typeof AdminLoginRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -125,13 +144,6 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -155,12 +167,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VillasIndexRouteImport
       parentRoute: typeof VillasRoute
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/villas/$id': {
       id: '/villas/$id'
       path: '/$id'
       fullPath: '/villas/$id'
       preLoaderRoute: typeof VillasIdRouteImport
       parentRoute: typeof VillasRoute
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -181,9 +207,10 @@ const VillasRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  AdminRoute: AdminRoute,
   ContactRoute: ContactRoute,
   VillasRoute: VillasRouteWithChildren,
+  AdminLoginRoute: AdminLoginRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

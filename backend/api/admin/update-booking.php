@@ -1,79 +1,72 @@
 <?php
+/**
+ * Booking status actions.
+ *   POST {id, action: confirm|cancel|pending|toggle_deposit, force?: bool, notify?: bool}
+ *   (legacy aliases: approve → confirm, reject → cancel)
+ */
 require_once __DIR__ . '/../../cors.php';
 require_once __DIR__ . '/../../auth.php';
+require_once __DIR__ . '/../../lib/booking.php';
 
+allow_methods('POST');
 require_admin();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['error' => 'Method not allowed']);
-    exit;
-}
+$in     = body();
+$id     = (int) ($in['id'] ?? 0);
+$action = ['approve' => 'confirm', 'reject' => 'cancel'][$in['action'] ?? ''] ?? ($in['action'] ?? '');
+$notify = !array_key_exists('notify', $in) || !empty($in['notify']);
 
-$data   = json_decode(file_get_contents('php://input'), true) ?? [];
-$id     = (int) ($data['id']     ?? 0);
-$action = $data['action'] ?? '';
+$db      = get_db();
+$booking = $id ? find_booking($db, $id) : null;
+if (!$booking) json_error('Booking not found', 404);
 
-if (!$id || !$action) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Missing id or action']);
-    exit;
-}
-
-$db   = get_db();
-$stmt = $db->prepare('SELECT * FROM bookings WHERE id = ?');
-$stmt->execute([$id]);
-$booking = $stmt->fetch();
-
-if (!$booking) {
-    http_response_code(404);
-    echo json_encode(['error' => 'Booking not found']);
-    exit;
-}
+$villa = get_villa($db, $booking['villa_id']);
+$room  = $booking['room_number'] ? "Room {$booking['room_number']}" : 'Whole property';
+$set   = fn (string $sql, array $p) => $db->prepare("UPDATE bookings SET $sql WHERE id = ?")->execute([...$p, $id]);
 
 switch ($action) {
-    case 'approve':
-        $db->prepare('UPDATE bookings SET status = ? WHERE id = ?')->execute(['approved', $id]);
-
-        $subject = "Your Booking is Confirmed — " . SITE_NAME;
-        $body    =
-            "Dear {$booking['guest_name']},\n\n" .
-            "Great news — your booking has been confirmed!\n\n" .
-            "Villa     : {$booking['villa_name']}\n" .
-            "Check-in  : {$booking['check_in']}\n" .
-            "Check-out : {$booking['check_out']}\n" .
-            "Guests    : {$booking['guests']}\n\n" .
-            "Please reach out if you have any questions.\n\n" .
-            "— The " . SITE_NAME . " Team";
-        $headers = "From: " . FROM_EMAIL . "\r\nContent-Type: text/plain; charset=UTF-8";
-        @mail($booking['email'], $subject, $body, $headers);
+    case 'confirm':
+        if ($villa && empty($in['force']) && !is_bookable($db, $villa, nullable_int($booking['room_number']), $booking['check_in'], $booking['check_out'], $id)) {
+            json_error('Cannot confirm: these dates overlap another confirmed booking or a blocked period.', 409, ['conflict' => true]);
+        }
+        $set('status = ?', ['confirmed']);
+        if ($notify) send_mail(
+            $booking['email'],
+            'Your Booking is Confirmed — ' . SITE_NAME,
+            "Dear {$booking['guest_name']},\n\nGreat news — your booking has been confirmed!\n\n" .
+            "Booking   : #{$booking['id']}\nVilla     : {$booking['villa_name']} ($room)\n" .
+            "Check-in  : {$booking['check_in']}\nCheck-out : {$booking['check_out']}\nGuests    : {$booking['guests']}\n" .
+            ($booking['total_price'] ? 'Total     : ' . CURRENCY . ' ' . number_format((float) $booking['total_price']) . "\n" : '') .
+            "\nPlease reach out if you have any questions.\n\n— The " . SITE_NAME . ' Team'
+        );
         break;
 
-    case 'reject':
-        $db->prepare('UPDATE bookings SET status = ? WHERE id = ?')->execute(['rejected', $id]);
+    case 'cancel':
+        $set('status = ?', ['cancelled']);
+        if ($notify) send_mail(
+            $booking['email'],
+            'Booking Update — ' . SITE_NAME,
+            "Dear {$booking['guest_name']},\n\nYour booking #{$booking['id']} for {$booking['villa_name']} " .
+            "({$booking['check_in']} → {$booking['check_out']}) has been cancelled. " .
+            "Please contact us if you'd like to explore other dates.\n\n— The " . SITE_NAME . ' Team'
+        );
+        break;
 
-        $subject = "Booking Update — " . SITE_NAME;
-        $body    =
-            "Dear {$booking['guest_name']},\n\n" .
-            "Unfortunately we're unable to confirm your booking for {$booking['villa_name']} " .
-            "on the requested dates. Please contact us to explore alternatives.\n\n" .
-            "— The " . SITE_NAME . " Team";
-        $headers = "From: " . FROM_EMAIL . "\r\nContent-Type: text/plain; charset=UTF-8";
-        @mail($booking['email'], $subject, $body, $headers);
+    case 'pending':
+        $set('status = ?', ['pending']);
         break;
 
     case 'toggle_deposit':
-        $new = $booking['deposit_paid'] ? 0 : 1;
-        $db->prepare('UPDATE bookings SET deposit_paid = ? WHERE id = ?')->execute([$new, $id]);
+        // A paid deposit holds the dates even while pending — check for overlap first
+        if (!$booking['deposit_paid'] && $booking['status'] === 'pending' && $villa && empty($in['force'])
+            && !is_bookable($db, $villa, nullable_int($booking['room_number']), $booking['check_in'], $booking['check_out'], $id)) {
+            json_error('Marking the deposit paid would hold dates that overlap another booking or block.', 409, ['conflict' => true]);
+        }
+        $set('deposit_paid = ?', [$booking['deposit_paid'] ? 0 : 1]);
         break;
 
     default:
-        http_response_code(400);
-        echo json_encode(['error' => 'Unknown action']);
-        exit;
+        json_error('Unknown action');
 }
 
-$stmt->execute([$id]);
-$updated = $stmt->fetch();
-$updated['deposit_paid'] = (bool) $updated['deposit_paid'];
-echo json_encode($updated);
+json_out(booking_public(find_booking($db, $id)));

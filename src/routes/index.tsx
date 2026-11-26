@@ -67,7 +67,7 @@ function HomePage() {
             transition={revealTransition(0.2)}
             className="mt-6 max-w-xl text-lg text-white/90"
           >
-            Private Villa Accommodation at Diani, Galu Beach. Firstrose Villa Kenya
+            Private Villa Accommodation at Galu Beach, Diani. Firstrose Villa Kenya
           </motion.p>
           <motion.div
             initial="hidden"

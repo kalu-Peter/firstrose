@@ -1,71 +1,71 @@
 <?php
+/**
+ * Blocked periods (owner use, maintenance, Airbnb/Booking.com stays…).
+ *
+ *   GET    ?villa_id=&from=&to=        list (filters optional)
+ *   POST   {villa_id, room_number?, check_in, check_out, source?, note?, force?}
+ *          check_out is exclusive — the first night that is free again
+ *   DELETE ?id=
+ */
 require_once __DIR__ . '/../../cors.php';
 require_once __DIR__ . '/../../auth.php';
+require_once __DIR__ . '/../../lib/booking.php';
 
-require_admin();
+allow_methods('GET', 'POST', 'DELETE');
+$me = require_admin();
+$db = get_db();
 
-$db     = get_db();
-$method = $_SERVER['REQUEST_METHOD'];
-
-// GET — list all blocks
-if ($method === 'GET') {
-    $stmt = $db->query(
-        'SELECT * FROM blocked_dates ORDER BY check_in ASC'
-    );
-    echo json_encode($stmt->fetchAll());
-    exit;
+function block_public(array $b): array {
+    $b['id'] = (int) $b['id'];
+    $b['room_number'] = nullable_int($b['room_number']);
+    return $b;
 }
 
-// POST — add a block
-if ($method === 'POST') {
-    $data     = json_decode(file_get_contents('php://input'), true) ?? [];
-    $villa_id = $data['villa_id'] ?? '';
-    $check_in = $data['check_in'] ?? '';
-    $check_out= $data['check_out']?? '';
-    $source   = $data['source']   ?? 'manual';
+if (method() === 'GET') {
+    $where = []; $params = [];
+    if (!empty($_GET['villa_id']))            { $where[] = 'villa_id = ?';  $params[] = $_GET['villa_id']; }
+    if (is_valid_date($_GET['from'] ?? null)) { $where[] = 'check_out > ?'; $params[] = $_GET['from']; }
+    if (is_valid_date($_GET['to'] ?? null))   { $where[] = 'check_in < ?';  $params[] = $_GET['to']; }
+    $s = $db->prepare('SELECT * FROM blocked_dates' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY check_in ASC');
+    $s->execute($params);
+    json_out(array_map('block_public', $s->fetchAll()));
+}
 
-    if (!$villa_id || !$check_in || !$check_out || $check_in >= $check_out) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Missing or invalid fields']);
-        exit;
+if (method() === 'POST') {
+    $in    = body();
+    $villa = require_villa($db, $in['villa_id'] ?? '');
+    $room  = normalize_room($villa, $in['room_number'] ?? null);
+    $ci    = require_date($in['check_in'] ?? null, 'check_in');
+    $co    = require_date($in['check_out'] ?? null, 'check_out');
+    if ($ci >= $co) json_error('check_out must be after check_in');
+
+    if (empty($in['force'])) {
+        // Warn if a confirmed booking already sits in this period
+        foreach (occupancy($db, $villa, $ci, $co) as $d => $day) {
+            foreach ($day['rooms'] as $no => $r) {
+                if ($r['type'] === 'booking' && ($room === null || $room === $no)) {
+                    json_error("Booking #{$r['id']} ({$r['label']}) already holds $d.", 409, ['conflict' => true]);
+                }
+            }
+        }
     }
 
-    $room_number = isset($data['room_number']) && $data['room_number'] !== ''
-        ? (int) $data['room_number']
-        : null;
-
-    $stmt = $db->prepare(
-        'INSERT INTO blocked_dates (villa_id, room_number, check_in, check_out, source, note)'
-        . ' VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([
-        $villa_id,
-        $room_number,
-        $check_in,
-        $check_out,
-        $source,
-        $data['note'] ?? null,
+    $s = $db->prepare('INSERT INTO blocked_dates (villa_id, room_number, check_in, check_out, source, note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $s->execute([
+        $villa['id'], $room, $ci, $co,
+        mb_substr(trim((string) ($in['source'] ?? 'Manual')), 0, 50) ?: 'Manual',
+        mb_substr(trim((string) ($in['note'] ?? '')), 0, 255) ?: null,
+        $me['id'],
     ]);
-
-    $new = $db->query(
-        'SELECT * FROM blocked_dates WHERE id = ' . $db->lastInsertId()
-    )->fetch();
-    echo json_encode($new);
-    exit;
+    $s = $db->prepare('SELECT * FROM blocked_dates WHERE id = ?');
+    $s->execute([$db->lastInsertId()]);
+    json_out(block_public($s->fetch()), 201);
 }
 
-// DELETE — remove a block
-if ($method === 'DELETE') {
-    $id = (int) ($_GET['id'] ?? 0);
-    if (!$id) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Missing id']);
-        exit;
-    }
-    $db->prepare('DELETE FROM blocked_dates WHERE id = ?')->execute([$id]);
-    echo json_encode(['success' => true]);
-    exit;
-}
-
-http_response_code(405);
-echo json_encode(['error' => 'Method not allowed']);
+// DELETE
+$id = (int) ($_GET['id'] ?? 0);
+if (!$id) json_error('Missing id');
+$s = $db->prepare('DELETE FROM blocked_dates WHERE id = ?');
+$s->execute([$id]);
+if (!$s->rowCount()) json_error('Block not found', 404);
+json_out(['success' => true]);

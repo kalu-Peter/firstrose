@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/lib/helpers.php';
 
 function get_db(): PDO {
     static $pdo = null;
@@ -16,9 +17,11 @@ function get_db(): PDO {
                 ]
             );
         } catch (PDOException $e) {
-            http_response_code(500);
-            echo json_encode(['error' => 'Database connection failed']);
-            exit;
+            if (PHP_SAPI === 'cli') {
+                fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . PHP_EOL);
+                exit(1);
+            }
+            json_error('Database connection failed', 500);
         }
     }
     return $pdo;

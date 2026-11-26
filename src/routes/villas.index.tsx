@@ -11,7 +11,7 @@ export const Route = createFileRoute("/villas/")({
       {
         name: "description",
         content:
-          "Explore our curated villas in Diani Beach, Kenya — a 3-bed upper floor apartment and a 2-bedroom pool house. Book your stay today.",
+          "Explore our curated villas in Diani Beach, Kenya — 3 private rooms in an upper floor apartment and a 2-bedroom villa with a private pool. Book your stay today.",
       },
       { property: "og:title", content: "Our Villas — Firstrose" },
       {

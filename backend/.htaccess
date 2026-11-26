@@ -1,14 +1,16 @@
-# Handle CORS at Apache level so preflight OPTIONS never needs PHP
-<IfModule mod_headers.c>
-    Header always set Access-Control-Allow-Origin "*"
-    Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
-    Header always set Access-Control-Allow-Headers "Content-Type, Authorization"
-    Header always set Access-Control-Max-Age "86400"
-</IfModule>
-
-# Return 204 for OPTIONS preflight immediately — no PHP needed
+# Pass the Authorization header through to PHP (Apache/CGI often strips it)
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteCond %{REQUEST_METHOD} OPTIONS
-    RewriteRule .* - [R=204,L]
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# CORS is handled in cors.php (origin allow-list, all methods incl. PUT/DELETE).
+
+# Never serve internals directly
+<FilesMatch "^(config(\.local)?(\.example)?\.php|db\.php|auth\.php|cors\.php|migrate\.php|schema\.sql)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteRule ^lib/ - [F,L]
 </IfModule>

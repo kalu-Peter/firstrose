@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import emailjs from "@emailjs/browser";
 import { villas } from "@/data/villas";
 import { whatsappUrl } from "@/lib/config";
+import { ApiError, submitBooking } from "@/lib/api";
 import { fadeInUp, fadeInLeft, viewportOnce, revealTransition } from "@/lib/motion";
 
 export const Route = createFileRoute("/contact")({
@@ -22,7 +23,7 @@ const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID as string;
 const PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY  as string;
 
 function buildWhatsAppMessage(villaName?: string, checkIn?: string, checkOut?: string, room?: number | null) {
-  let msg = `Hi, I'd like to book at Firstrose Villas, Mwabungo Diani.`;
+  let msg = `Hi, I'd like to book at Firstrose Villas, Galu Beach, Diani.`;
   if (villaName) msg += `\n\nVilla: ${villaName}`;
   if (room)      msg += ` — Room ${room}`;
   if (checkIn)   msg += `\nCheck-in: ${checkIn}`;
@@ -62,32 +63,57 @@ function ContactPage() {
     e.preventDefault();
     setError("");
 
-    if (is3Bed && !selectedRoom) {
-      setError("Please select a room number.");
+    if (is3Bed && selectedRoom === null) {
+      setError("Please select a room, or the whole floor.");
       return;
     }
 
     const fd = new FormData(e.currentTarget);
+    const guest = {
+      guest_name: String(fd.get("name") ?? ""),
+      email:      String(fd.get("email") ?? ""),
+      phone:      String(fd.get("phone") ?? ""),
+      guests:     Number(fd.get("guests") ?? 1),
+      message:    String(fd.get("message") ?? ""),
+    };
 
     setLoading(true);
     try {
-      await emailjs.send(
-        SERVICE_ID,
-        TEMPLATE_ID,
-        {
-          to_email:    "info@firstrose.co.ke",
-          villa_name:  villa?.name ?? villaId,
-          room_number: selectedRoom ? `Room ${selectedRoom}` : "Whole villa",
-          check_in:    checkIn,
-          check_out:   checkOut,
-          guest_name:  fd.get("name") as string,
-          email:       fd.get("email") as string,
-          phone:       fd.get("phone") as string,
-          guests:      fd.get("guests") as string,
-          message:     fd.get("message") as string,
-        },
-        PUBLIC_KEY,
-      );
+      // 1. Save the request in the booking system (shows up in the admin dashboard)
+      let saved = false;
+      try {
+        await submitBooking({
+          villa_id: villaId, check_in: checkIn, check_out: checkOut,
+          room_number: selectedRoom || null, ...guest,
+        });
+        saved = true;
+      } catch (err) {
+        // Validation problems (dates taken, min stay…) must be shown to the guest
+        if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+          setError(err.message);
+          return;
+        }
+      }
+
+      // 2. Email notification (best-effort once the booking is saved)
+      try {
+        await emailjs.send(
+          SERVICE_ID,
+          TEMPLATE_ID,
+          {
+            to_email:    "info@firstrose.co.ke",
+            villa_name:  villa?.name ?? villaId,
+            room_number: selectedRoom ? `Room ${selectedRoom}` : "Whole villa",
+            check_in:    checkIn,
+            check_out:   checkOut,
+            ...guest,
+            guests:      String(guest.guests),
+          },
+          PUBLIC_KEY,
+        );
+      } catch {
+        if (!saved) throw new Error("not sent");
+      }
       setSubmitted(true);
     } catch {
       setError("Failed to send your inquiry. Please try WhatsApp or email us directly.");

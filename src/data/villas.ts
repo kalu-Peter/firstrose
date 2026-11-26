@@ -27,8 +27,8 @@ export type Villa = {
 export const villas: Villa[] = [
   {
     id: "3bed-upper-floor",
-    name: "3-Bed Upper Floor Apartment",
-    location: "Mwabungo, Diani",
+    name: "3 Private Rooms — Upper Floor Apartment",
+    location: "Galu Beach, Diani",
     price: 3300,
     currency: "KSH",
     priceLabel: "per room / day",
@@ -44,8 +44,8 @@ export const villas: Villa[] = [
   },
   {
     id: "2bed-pool-house",
-    name: "2-Bedroom Pool House",
-    location: "Mwabungo, Diani",
+    name: "2-Bedroom Villa",
+    location: "Galu Beach, Diani",
     price: 10000,
     currency: "KSH",
     priceLabel: "/ night",
@@ -55,6 +55,6 @@ export const villas: Villa[] = [
     image: poolhouse2bed,
     images: beds2Images,
     description:
-      "An intimate pool house retreat with two bedrooms and a private pool — perfect for couples or small families seeking a luxurious, sun-soaked escape.",
+      "An intimate two-bedroom villa with a private swimming pool — perfect for couples or small families seeking a luxurious, sun-soaked escape.",
   },
 ];

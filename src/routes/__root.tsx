@@ -1,4 +1,4 @@
-import { Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { Link, Outlet, createRootRoute, HeadContent, Scripts, useRouterState } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
 import { SiteLayout } from "../components/SiteLayout";
@@ -79,5 +79,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  return <SiteLayout />;
+  // The admin dashboard has its own chrome — no public header/footer/WhatsApp button
+  const isAdmin = useRouterState({ select: (s) => s.location.pathname.startsWith("/admin") });
+  return isAdmin ? <Outlet /> : <SiteLayout />;
 }

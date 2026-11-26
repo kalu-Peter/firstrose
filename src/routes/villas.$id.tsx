@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { SITE_URL } from "@/lib/config";
 import { villas, type Villa } from "@/data/villas";
-import { getPricingRules, type PricingRule } from "@/lib/api";
+import type { PricingRule } from "@/lib/api";
 import { fadeInUp, fadeInLeft, fadeInRight, viewportOnce, revealTransition } from "@/lib/motion";
 
 const INITIAL_COUNT = 10;
