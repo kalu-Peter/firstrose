@@ -7,6 +7,25 @@ function json_out($data, int $status = 200): void {
     exit;
 }
 
+/**
+ * Send the JSON response to the client now, then run $after (e.g. sending
+ * emails) without making the user wait. Falls back to running it first when
+ * the server can't finish the request early.
+ */
+function json_out_then($data, int $status, callable $after): void {
+    $canFinish = function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+    if (!$canFinish) {
+        $after();
+        json_out($data, $status);
+    }
+    ignore_user_abort(true);
+    if (!headers_sent()) http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    function_exists('fastcgi_finish_request') ? fastcgi_finish_request() : litespeed_finish_request();
+    try { $after(); } catch (Throwable $e) { error_log('After-response task failed: ' . $e->getMessage()); }
+    exit;
+}
+
 function json_error(string $message, int $status = 400, array $extra = []): void {
     json_out(['error' => $message] + $extra, $status);
 }
@@ -66,10 +85,3 @@ function nullable_int($v): ?int {
     return ($v === null || $v === '' ) ? null : (int) $v;
 }
 
-function send_mail(string $to, string $subject, string $body, ?string $replyTo = null): void {
-    if (!SEND_EMAILS) return;
-    $headers = 'From: ' . FROM_EMAIL . "\r\n"
-             . ($replyTo ? "Reply-To: $replyTo\r\n" : '')
-             . 'Content-Type: text/plain; charset=UTF-8';
-    @mail($to, $subject, $body, $headers);
-}

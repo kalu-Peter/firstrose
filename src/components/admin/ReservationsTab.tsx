@@ -53,7 +53,7 @@ export function ReservationsTab() {
   }, [load, q]);
 
   async function act(b: Booking, action: BookingAction, force = false) {
-    if (action === "cancel" && !force && !confirm(`Cancel booking #${b.id} for ${b.guest_name}? The guest will be emailed.`)) return;
+    if (action === "cancel" && !force && !confirm(`Cancel booking #${b.id} for ${b.guest_name}? The guest will be emailed a cancellation notice.`)) return;
     setBusy(b.id);
     try {
       const updated = await bookingAction(token, b.id, action, { force });
@@ -62,7 +62,9 @@ export function ReservationsTab() {
       );
       getStats(token).then(setStats).catch(() => {});
       const verb = { confirm: "confirmed", cancel: "cancelled", pending: "moved to pending", toggle_deposit: "deposit updated" }[action];
-      toast.success(`#${b.id} ${verb}`);
+      toast.success(`#${b.id} ${verb}`, {
+        description: updated.guest_emailed ? `Email sent to ${updated.email}` : undefined,
+      });
     } catch (e) {
       if (e instanceof ApiError && e.conflict && confirm(`${e.message}\n\nDo it anyway (double-booking)?`)) return act(b, action, true);
       toast.error(errMsg(e));

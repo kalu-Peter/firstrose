@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { createUser, deleteUser, getUsers, updateMe, updateUser, type AdminRole, type AdminUser } from "@/lib/api";
+import {
+  createUser, deleteUser, getEmailSettings, getUsers, sendTestEmail, updateMe, updateUser,
+  type AdminRole, type AdminUser, type EmailSettings,
+} from "@/lib/api";
 import { useSession } from "./session";
 import { Btn, ErrorNote, Field, Panel, errMsg, fmtDateTime, inputCls } from "./shared";
 
@@ -101,6 +104,8 @@ export function UsersTab() {
       )}
 
       <MyAccount />
+
+      {isAdmin && <EmailSettingsPanel />}
 
       <UserDialog edit={edit} onClose={() => setEdit(null)} onSaved={load} />
     </div>
@@ -228,6 +233,70 @@ function MyAccount() {
           <Field label="New password"><input type="password" required minLength={8} autoComplete="new-password" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} className={inputCls} /></Field>
           <Field label="Confirm new password"><input type="password" required minLength={8} autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} className={inputCls} /></Field>
           <Btn type="submit">Change password</Btn>
+        </form>
+      </div>
+    </Panel>
+  );
+}
+
+const DRIVER_INFO: Record<EmailSettings["driver"], { label: string; cls: string; note: string }> = {
+  smtp: { label: "Sending via SMTP", cls: "bg-emerald-100 text-emerald-800", note: "Emails are sent from the cPanel mailbox." },
+  mail: { label: "Sending via PHP mail()", cls: "bg-amber-100 text-amber-800", note: "Works, but SMTP gives better inbox delivery." },
+  log: { label: "Local preview mode", cls: "bg-sky-100 text-sky-800", note: "Emails are saved to backend/storage/mail/ instead of being sent." },
+  off: { label: "Emails off", cls: "bg-zinc-200 text-zinc-700", note: "No booking emails are sent." },
+};
+
+function EmailSettingsPanel() {
+  const { token, admin } = useSession();
+  const [info, setInfo] = useState<EmailSettings | null>(null);
+  const [to, setTo] = useState(admin.email ?? "");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getEmailSettings(token).then(setInfo).catch((e) => setError(errMsg(e)));
+  }, [token]);
+
+  async function test(e: React.FormEvent) {
+    e.preventDefault();
+    setSending(true);
+    setError("");
+    try {
+      const r = await sendTestEmail(token, to || undefined);
+      toast.success(r.saved_as ? `Test email saved as ${r.saved_as}` : `Test email sent to ${r.to}`, {
+        description: r.saved_as ? "Local preview mode: open it from backend/storage/mail/" : "Check the inbox (and spam folder).",
+      });
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const d = info ? DRIVER_INFO[info.driver] : null;
+
+  return (
+    <Panel title="Email notifications" subtitle="Guests get emails when they request, and when you confirm or cancel. Admins are alerted to new requests.">
+      <div className="grid gap-6 p-5 md:grid-cols-2">
+        <div className="space-y-2 text-sm">
+          {d && <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${d.cls}`}>{d.label}</span>}
+          {d && <p className="text-muted-foreground">{d.note}</p>}
+          {info && (
+            <dl className="grid grid-cols-[110px_1fr] gap-y-1 pt-2">
+              <dt className="text-muted-foreground">Sent from</dt><dd className="text-foreground">{info.from}</dd>
+              <dt className="text-muted-foreground">Admin alerts</dt><dd className="text-foreground">{info.admin_recipients.join(", ") || "—"}</dd>
+              {info.smtp_host && (<><dt className="text-muted-foreground">SMTP server</dt><dd className="text-foreground">{info.smtp_host}</dd></>)}
+            </dl>
+          )}
+          {info && !info.smtp_ready && (
+            <ErrorNote>The mailbox password (SMTP_PASS) isn't set in backend/config.local.php, so emails can't be sent yet.</ErrorNote>
+          )}
+        </div>
+        <form onSubmit={test} className="space-y-3">
+          <p className="text-sm font-medium text-foreground">Send a test email</p>
+          <ErrorNote>{error}</ErrorNote>
+          <Field label="Send to"><input type="email" required value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@example.com" className={inputCls} /></Field>
+          <Btn type="submit" variant="outline" disabled={sending}>{sending ? "Sending…" : "Send test email"}</Btn>
         </form>
       </div>
     </Panel>

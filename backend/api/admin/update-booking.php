@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../../cors.php';
 require_once __DIR__ . '/../../auth.php';
 require_once __DIR__ . '/../../lib/booking.php';
+require_once __DIR__ . '/../../lib/notifications.php';
 
 allow_methods('POST');
 require_admin();
@@ -21,8 +22,8 @@ $booking = $id ? find_booking($db, $id) : null;
 if (!$booking) json_error('Booking not found', 404);
 
 $villa = get_villa($db, $booking['villa_id']);
-$room  = $booking['room_number'] ? "Room {$booking['room_number']}" : 'Whole property';
 $set   = fn (string $sql, array $p) => $db->prepare("UPDATE bookings SET $sql WHERE id = ?")->execute([...$p, $id]);
+$email = null;   // which guest email to send once the response is out
 
 switch ($action) {
     case 'confirm':
@@ -30,26 +31,12 @@ switch ($action) {
             json_error('Cannot confirm: these dates overlap another confirmed booking or a blocked period.', 409, ['conflict' => true]);
         }
         $set('status = ?', ['confirmed']);
-        if ($notify) send_mail(
-            $booking['email'],
-            'Your Booking is Confirmed — ' . SITE_NAME,
-            "Dear {$booking['guest_name']},\n\nGreat news — your booking has been confirmed!\n\n" .
-            "Booking   : #{$booking['id']}\nVilla     : {$booking['villa_name']} ($room)\n" .
-            "Check-in  : {$booking['check_in']}\nCheck-out : {$booking['check_out']}\nGuests    : {$booking['guests']}\n" .
-            ($booking['total_price'] ? 'Total     : ' . CURRENCY . ' ' . number_format((float) $booking['total_price']) . "\n" : '') .
-            "\nPlease reach out if you have any questions.\n\n— The " . SITE_NAME . ' Team'
-        );
+        if ($booking['status'] !== 'confirmed') $email = 'confirmed';
         break;
 
     case 'cancel':
         $set('status = ?', ['cancelled']);
-        if ($notify) send_mail(
-            $booking['email'],
-            'Booking Update — ' . SITE_NAME,
-            "Dear {$booking['guest_name']},\n\nYour booking #{$booking['id']} for {$booking['villa_name']} " .
-            "({$booking['check_in']} → {$booking['check_out']}) has been cancelled. " .
-            "Please contact us if you'd like to explore other dates.\n\n— The " . SITE_NAME . ' Team'
-        );
+        if ($booking['status'] !== 'cancelled') $email = 'cancelled';
         break;
 
     case 'pending':
@@ -69,4 +56,14 @@ switch ($action) {
         json_error('Unknown action');
 }
 
-json_out(booking_public(find_booking($db, $id)));
+$updated = find_booking($db, $id);
+$send    = $notify && $email !== null && MAIL_DRIVER !== 'off';
+
+json_out_then(
+    booking_public($updated) + ['guest_emailed' => $send],
+    200,
+    function () use ($send, $email, $updated) {
+        if (!$send) return;
+        $email === 'confirmed' ? notify_booking_confirmed($updated) : notify_booking_cancelled($updated);
+    }
+);

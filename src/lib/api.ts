@@ -234,11 +234,16 @@ export type BookingInput = BookingPayload & {
   total_price?: number | string | null;
   deposit_paid?: boolean;
   admin_notes?: string;
+  /** Manual confirmed bookings: email the guest a confirmation. */
+  notify_guest?: boolean;
   force?: boolean;
 };
 
+/** Status-changing responses say whether the guest was emailed. */
+export type BookingWithEmail = Booking & { guest_emailed?: boolean };
+
 export const createBooking = (t: string, data: BookingInput) =>
-  request<Booking>("/api/admin/bookings.php", json("POST", data), t);
+  request<BookingWithEmail>("/api/admin/bookings.php", json("POST", data), t);
 export const editBooking = (t: string, id: number, data: Partial<BookingInput>) =>
   request<Booking>(`/api/admin/bookings.php?id=${id}`, json("PUT", data), t);
 export const deleteBooking = (t: string, id: number) =>
@@ -246,7 +251,7 @@ export const deleteBooking = (t: string, id: number) =>
 
 export type BookingAction = "confirm" | "cancel" | "pending" | "toggle_deposit";
 export const bookingAction = (t: string, id: number, action: BookingAction, opts: { force?: boolean; notify?: boolean } = {}) =>
-  request<Booking>("/api/admin/update-booking.php", json("POST", { id, action, ...opts }), t);
+  request<BookingWithEmail>("/api/admin/update-booking.php", json("POST", { id, action, ...opts }), t);
 
 // ── Admin: availability ───────────────────────────────────────────────────────
 
@@ -305,3 +310,17 @@ export const resetPrices = (t: string, data: { villa_id: string; room_number?: n
 
 export const updateVillaSettings = (t: string, villaId: string, data: { base_price?: number; min_stay?: number }) =>
   request<VillaSettings>("/api/admin/pricing.php", json("PUT", { villa_id: villaId, ...data }), t);
+
+// ── Admin: email ──────────────────────────────────────────────────────────────
+
+export interface EmailSettings {
+  driver: "smtp" | "mail" | "log" | "off";
+  from: string;
+  admin_recipients: string[];
+  smtp_host: string | null;
+  smtp_ready: boolean;
+}
+
+export const getEmailSettings = (t: string) => request<EmailSettings>("/api/admin/email.php", {}, t);
+export const sendTestEmail = (t: string, to?: string) =>
+  request<EmailSettings & { success: boolean; to: string; saved_as?: string }>("/api/admin/email.php", json("POST", { to }), t);

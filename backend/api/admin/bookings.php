@@ -4,7 +4,7 @@
  *
  *   GET    ?status=pending|confirmed|cancelled&villa_id=&q=&from=&to=   list
  *   GET    ?id=                                                         one booking
- *   POST   {...booking, status?, source?, total_price?, deposit_paid?, force?}  manual booking
+ *   POST   {...booking, status?, source?, total_price?, deposit_paid?, notify_guest?, force?}  manual booking
  *   PUT    ?id=  {fields to change, force?}                             edit
  *   DELETE ?id=                                                         delete permanently
  *
@@ -13,6 +13,7 @@
 require_once __DIR__ . '/../../cors.php';
 require_once __DIR__ . '/../../auth.php';
 require_once __DIR__ . '/../../lib/booking.php';
+require_once __DIR__ . '/../../lib/notifications.php';
 
 allow_methods('GET', 'POST', 'PUT', 'DELETE');
 $me = require_admin();
@@ -78,7 +79,13 @@ if (method() === 'POST') {
         !empty($in['deposit_paid']) ? 1 : 0, mb_substr(trim((string) ($in['source'] ?? 'manual')), 0, 30) ?: 'manual',
         $me['id'],
     ]);
-    json_out(booking_public(find_booking($db, (int) $db->lastInsertId())), 201);
+    $created = find_booking($db, (int) $db->lastInsertId());
+    $send    = $status === 'confirmed' && !empty($in['notify_guest']) && MAIL_DRIVER !== 'off';
+    json_out_then(
+        booking_public($created) + ['guest_emailed' => $send],
+        201,
+        fn () => $send && notify_booking_confirmed($created, false)
+    );
 }
 
 // ── PUT / DELETE need an id ──────────────────────────────────────────────────

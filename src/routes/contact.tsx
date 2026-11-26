@@ -95,8 +95,9 @@ function ContactPage() {
         }
       }
 
-      // 2. Email notification (best-effort once the booking is saved)
-      try {
+      // 2. The server emails the admin + guest. Only if it couldn't be reached,
+      //    fall back to EmailJS so the inquiry still isn't lost.
+      if (!saved) {
         await emailjs.send(
           SERVICE_ID,
           TEMPLATE_ID,
@@ -110,9 +111,7 @@ function ContactPage() {
             guests:      String(guest.guests),
           },
           PUBLIC_KEY,
-        );
-      } catch {
-        if (!saved) throw new Error("not sent");
+        ); // throws → outer catch shows the error
       }
       setSubmitted(true);
     } catch {

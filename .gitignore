@@ -33,3 +33,9 @@ dist-ssr
 
 # Backend local config
 backend/config.local.php
+
+# Local email previews / logs
+backend/storage/mail/
+
+# Backend secrets (SMTP password)
+backend/.env

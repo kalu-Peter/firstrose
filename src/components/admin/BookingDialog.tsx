@@ -15,7 +15,7 @@ export type BookingFormDefaults = Partial<Form>;
 type Form = {
   villa_id: string; room_number: number; guest_name: string; email: string; phone: string;
   check_in: string; check_out: string; guests: number; total_price: string; source: string;
-  status: BookingStatus; deposit_paid: boolean; message: string; admin_notes: string;
+  status: BookingStatus; deposit_paid: boolean; notify_guest: boolean; message: string; admin_notes: string;
 };
 
 function toForm(b: Booking | null, villaId: string, defaults?: Partial<Form>): Form {
@@ -24,14 +24,14 @@ function toForm(b: Booking | null, villaId: string, defaults?: Partial<Form>): F
       villa_id: b.villa_id, room_number: b.room_number ?? 0, guest_name: b.guest_name, email: b.email,
       phone: b.phone ?? "", check_in: b.check_in, check_out: b.check_out, guests: b.guests,
       total_price: b.total_price?.toString() ?? "", source: b.source, status: b.status,
-      deposit_paid: b.deposit_paid, message: b.message ?? "", admin_notes: b.admin_notes ?? "",
+      deposit_paid: b.deposit_paid, notify_guest: false, message: b.message ?? "", admin_notes: b.admin_notes ?? "",
     };
   }
   const ci = today();
   return {
     villa_id: villaId, room_number: 0, guest_name: "", email: "", phone: "", check_in: ci,
     check_out: addDays(ci, 1), guests: 2, total_price: "", source: "phone", status: "confirmed",
-    deposit_paid: false, message: "", admin_notes: "", ...defaults,
+    deposit_paid: false, notify_guest: true, message: "", admin_notes: "", ...defaults,
   };
 }
 
@@ -88,8 +88,10 @@ export function BookingDialog({ open, booking, defaults, onClose, onSaved, onDel
     try {
       const saved = booking
         ? await editBooking(token, booking.id, payload)
-        : await createBooking(token, { ...payload, status: form.status, deposit_paid: form.deposit_paid });
-      toast.success(booking ? `Booking #${saved.id} updated` : `Booking #${saved.id} created`);
+        : await createBooking(token, { ...payload, status: form.status, deposit_paid: form.deposit_paid, notify_guest: form.notify_guest });
+      toast.success(booking ? `Booking #${saved.id} updated` : `Booking #${saved.id} created`, {
+        description: "guest_emailed" in saved && saved.guest_emailed ? `Confirmation emailed to ${saved.email}` : undefined,
+      });
       onSaved(saved);
       onClose();
     } catch (e) {
@@ -184,6 +186,12 @@ export function BookingDialog({ open, booking, defaults, onClose, onSaved, onDel
                   <input type="checkbox" checked={form.deposit_paid} onChange={(e) => set("deposit_paid", e.target.checked)} />
                   Deposit paid
                 </label>
+                {form.status === "confirmed" && (
+                  <label className="col-span-full flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.notify_guest} onChange={(e) => set("notify_guest", e.target.checked)} />
+                    Email a booking confirmation to the guest
+                  </label>
+                )}
               </>
             )}
           </div>

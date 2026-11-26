@@ -2,6 +2,7 @@
 /** Public: guest submits a booking request (saved as `pending`). */
 require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../lib/booking.php';
+require_once __DIR__ . '/../lib/notifications.php';
 
 allow_methods('POST');
 
@@ -35,19 +36,9 @@ $stmt->execute([
 ]);
 $id = (int) $db->lastInsertId();
 
-$room = $data['room_number'] ? "Room {$data['room_number']}" : 'Whole property';
-send_mail(
-    ADMIN_EMAIL,
-    '[' . SITE_NAME . "] New Booking Request #$id — {$data['villa_name']}",
-    "A new booking request has been received.\n\n" .
-    "Booking ID : #$id\nVilla      : {$data['villa_name']} ($room)\n" .
-    "Guest      : {$data['guest_name']}\nEmail      : {$data['email']}\n" .
-    'Phone      : ' . ($data['phone'] ?? 'N/A') . "\n" .
-    "Check-in   : {$data['check_in']}\nCheck-out  : {$data['check_out']} ($nights nights)\n" .
-    "Guests     : {$data['guests']}\nEst. total : {$q['currency']} " . number_format($q['total_price']) . "\n" .
-    'Message    : ' . ($data['message'] ?? '—') . "\n\n" .
-    'Log in to the admin dashboard to confirm or cancel this booking.',
-    $data['email']
+$booking = find_booking($db, $id);
+json_out_then(
+    ['success' => true, 'booking_id' => $id, 'total_price' => $q['total_price'], 'nights' => $nights],
+    201,
+    fn () => notify_booking_received($booking)
 );
-
-json_out(['success' => true, 'booking_id' => $id, 'total_price' => $q['total_price'], 'nights' => $nights], 201);
