@@ -12,7 +12,8 @@ if (file_exists(__DIR__ . '/config.local.php')) {
 }
 
 /**
- * backend/.env (git-ignored) — SMTP settings in KEY=VALUE form:
+ * backend/.env (git-ignored) — server secrets in KEY=VALUE form:
+ *   DB_HOST, DB_NAME, DB_USER, DB_PASS
  *   SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_ENCRYPTION, SMTP_PASSWORD
  * config.local.php still wins if it defines the same setting.
  */
@@ -27,6 +28,10 @@ if (file_exists(__DIR__ . '/config.local.php')) {
         $env[$k] = preg_replace('/^(["\'])(.*)\1$/', '$2', $v);   // strip surrounding quotes
     }
     $map = [
+        'DB_HOST'         => 'DB_HOST',
+        'DB_NAME'         => 'DB_NAME',
+        'DB_USER'         => 'DB_USER',
+        'DB_PASS'         => 'DB_PASS',
         'SMTP_HOST'       => 'SMTP_HOST',
         'SMTP_PORT'       => 'SMTP_PORT',
         'SMTP_USERNAME'   => 'SMTP_USER',
@@ -37,7 +42,7 @@ if (file_exists(__DIR__ . '/config.local.php')) {
     ];
     foreach ($map as $key => $const) {
         if (!isset($env[$key]) || $env[$key] === '' || defined($const)) continue;
-        if ($key === 'SMTP_PASSWORD' && $env[$key] === 'YOUR_EMAIL_PASSWORD') continue;   // placeholder
+        if (in_array($env[$key], ['YOUR_EMAIL_PASSWORD', 'YOUR_DB_PASSWORD'], true)) continue;   // placeholders
         define($const, $key === 'SMTP_PORT' ? (int) $env[$key] : $env[$key]);
     }
 })();
@@ -64,7 +69,7 @@ defined('MAIL_DRIVER') || define('MAIL_DRIVER', 'smtp');
 defined('MAIL_FROM') || define('MAIL_FROM', 'booking@firstrose.co.ke');
 defined('MAIL_FROM_NAME') || define('MAIL_FROM_NAME', 'Firstrose Villa');
 // Who receives "new booking" alerts (comma-separated)
-defined('ADMIN_NOTIFY_EMAILS') || define('ADMIN_NOTIFY_EMAILS', 'booking@firstrose.co.ke');
+defined('ADMIN_NOTIFY_EMAILS') || define('ADMIN_NOTIFY_EMAILS', 'booking@firstrose.co.ke,axel.susen@susensoftware.de');
 
 // SMTP — cPanel defaults. SMTP_PASS must be set in config.local.php on the server.
 defined('SMTP_HOST') || define('SMTP_HOST', 'mail.firstrose.co.ke');

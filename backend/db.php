@@ -17,6 +17,8 @@ function get_db(): PDO {
                 ]
             );
         } catch (PDOException $e) {
+            // Real reason goes to the server error log (cPanel: error_log file / Errors page)
+            error_log(sprintf('DB connection failed (host=%s db=%s user=%s): %s', DB_HOST, DB_NAME, DB_USER, $e->getMessage()));
             if (PHP_SAPI === 'cli') {
                 fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . PHP_EOL);
                 exit(1);
