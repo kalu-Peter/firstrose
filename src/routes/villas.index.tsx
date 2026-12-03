@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { villas } from "@/data/villas";
+import { useSiteVillas } from "@/hooks/useSiteVillas";
 import { useCurrentPrices } from "@/hooks/useCurrentPrices";
 import { fadeInUp, fadeInLeft, fadeInRight, viewportOnce, revealTransition } from "@/lib/motion";
 
@@ -24,7 +24,8 @@ export const Route = createFileRoute("/villas/")({
 });
 
 function VillasPage() {
-  const currentPrices = useCurrentPrices();
+  const villas = useSiteVillas();
+  const currentPrices = useCurrentPrices(villas);
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-20">

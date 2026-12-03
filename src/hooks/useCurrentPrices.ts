@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { villas } from "@/data/villas";
+import type { Villa } from "@/data/villas";
 import type { PricingRule } from "@/lib/api";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost/firstrose/backend";
@@ -12,12 +12,12 @@ function effectivePrice(rules: PricingRule[], defaultPrice: number): number {
   return active[0] ? Number(active[0].price) : defaultPrice;
 }
 
-export function useCurrentPrices(): Record<string, number> {
-  const [prices, setPrices] = useState<Record<string, number>>(() =>
-    Object.fromEntries(villas.map((v) => [v.id, v.price]))
-  );
+export function useCurrentPrices(villas: Villa[]): Record<string, number> {
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  const key = villas.map((v) => `${v.id}:${v.price}`).join("|");
 
   useEffect(() => {
+    let alive = true;
     const month = new Date().toISOString().slice(0, 7);
     Promise.all(
       villas.map((v) =>
@@ -27,9 +27,11 @@ export function useCurrentPrices(): Record<string, number> {
           .catch(() => ({ id: v.id, price: v.price }))
       )
     ).then((results) => {
-      setPrices(Object.fromEntries(results.map((r) => [r.id, r.price])));
+      if (alive) setPrices(Object.fromEntries(results.map((r) => [r.id, r.price])));
     });
-  }, []);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   return prices;
 }

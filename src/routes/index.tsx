@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import heroImage from "@/assets/hero-villa.jpeg";
-import { villas } from "@/data/villas";
+import { useSiteVillas } from "@/hooks/useSiteVillas";
 import { reviews } from "@/data/reviews";
 import { useCurrentPrices } from "@/hooks/useCurrentPrices";
 import { fadeInUp, fadeInLeft, viewportOnce, revealTransition } from "@/lib/motion";
@@ -26,7 +26,8 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const currentPrices = useCurrentPrices();
+  const villas = useSiteVillas();
+  const currentPrices = useCurrentPrices(villas);
   return (
     <>
       {/* Hero */}

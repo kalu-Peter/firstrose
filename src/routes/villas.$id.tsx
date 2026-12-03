@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { SITE_URL } from "@/lib/config";
 import { villas, type Villa } from "@/data/villas";
+import { fetchSiteVilla } from "@/hooks/useSiteVillas";
 import type { PricingRule } from "@/lib/api";
 import { fadeInUp, fadeInLeft, fadeInRight, viewportOnce, revealTransition } from "@/lib/motion";
 
@@ -12,8 +13,13 @@ export const Route = createFileRoute("/villas/$id")({
   head: () => ({
     meta: [{ title: "Villa Details — Firstrose" }],
   }),
-  loader: ({ params }) => {
-    const villa = villas.find((v) => v.id === params.id);
+  loader: async ({ params }) => {
+    let villa: Villa | null | undefined;
+    try {
+      villa = await fetchSiteVilla(params.id);
+    } catch {
+      villa = villas.find((v) => v.id === params.id); // API unreachable: bundled list
+    }
     if (!villa) throw notFound();
     return villa;
   },

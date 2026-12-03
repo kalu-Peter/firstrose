@@ -16,6 +16,8 @@ export type Villa = {
   priceLabel?: string;
   minStay?: number;
   monthlyDiscount?: number;
+  /** Individually bookable rooms (>1 means guests pick a room or the whole unit). */
+  roomCount?: number;
   beds: number;
   baths: number;
   guests: number;
@@ -34,6 +36,7 @@ export const villas: Villa[] = [
     priceLabel: "per room / day",
     minStay: 3,
     monthlyDiscount: 45,
+    roomCount: 3,
     beds: 3,
     baths: 3,
     guests: 6,

@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import emailjs from "@emailjs/browser";
-import { villas } from "@/data/villas";
+import { useSiteVillas } from "@/hooks/useSiteVillas";
 import { whatsappUrl } from "@/lib/config";
 import { ApiError, submitBooking } from "@/lib/api";
 import { fadeInUp, fadeInLeft, viewportOnce, revealTransition } from "@/lib/motion";
@@ -39,6 +39,7 @@ function addDays(days: number) {
 }
 
 function ContactPage() {
+  const villas = useSiteVillas();
   const [villaId, setVillaId]           = useState(villas[0]?.id ?? "");
   const [checkIn, setCheckIn]           = useState("");
   const [checkOut, setCheckOut]         = useState("");
@@ -48,7 +49,12 @@ function ContactPage() {
   const [error, setError]               = useState("");
 
   const villa   = villas.find((v) => v.id === villaId);
-  const is3Bed  = villaId === "3bed-upper-floor";
+  // The live list can replace the bundled one: keep the selection valid.
+  useEffect(() => {
+    if (!villa && villas[0]) { setVillaId(villas[0].id); setSelectedRoom(null); }
+  }, [villa, villas]);
+  const roomCount = villa?.roomCount ?? 1;
+  const is3Bed  = roomCount > 1;
   const minStay = villa?.minStay ?? 1;
 
   const checkOutMin = checkIn
@@ -196,14 +202,14 @@ function ContactPage() {
           </select>
         </div>
 
-        {/* Room selection for 3-bed */}
+        {/* Room selection for multi-room rentals */}
         {is3Bed && (
           <div>
             <label className="mb-2 block text-sm font-medium text-foreground">
               Room <span className="text-destructive">*</span>
             </label>
             <div className="flex gap-3">
-              {[1, 2, 3].map((room) => (
+              {Array.from({ length: roomCount }, (_, i) => i + 1).map((room) => (
                 <button
                   key={room}
                   type="button"
